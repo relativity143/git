@@ -2,6 +2,20 @@
 
 一个本地、轻量、类 **Typora** 的 Markdown 编辑器，支持 **KaTeX 公式块**。
 
+## 📦 下载
+
+| 芯片 | 推荐 (.dmg) | 便携 (.zip) |
+| --- | --- | --- |
+| **Apple Silicon** (M1 / M2 / M3 / M4) | [arm64 dmg](https://github.com/K45URD3NELV6T/markdown-editor/releases/download/v1.0.0/Markdown.Editor-1.0.0-arm64.dmg) | [arm64 zip](https://github.com/K45URD3NELV6T/markdown-editor/releases/download/v1.0.0/Markdown.Editor-1.0.0-arm64-mac.zip) |
+| **Intel** | [x64 dmg](https://github.com/K45URD3NELV6T/markdown-editor/releases/download/v1.0.0/Markdown.Editor-1.0.0.dmg) | [x64 zip](https://github.com/K45URD3NELV6T/markdown-editor/releases/download/v1.0.0/Markdown.Editor-1.0.0-mac.zip) |
+
+或访问 [Releases 页面](https://github.com/K45URD3NELV6T/markdown-editor/releases/latest) 看所有版本。
+
+> **首次启动若提示「无法验证开发者」**：右键 App → **打开** → 弹窗里点 **打开**；或终端执行 `xattr -dr com.apple.quarantine "/Applications/Markdown Editor.app"`。  
+> 本版本是 ad-hoc 自签名（未购买 Apple Developer 公证）。
+
+---
+
 提供两种使用方式：
 1. **零安装：双击 `index.html`** 在浏览器里直接用。
 2. **原生 macOS 应用**：用 Electron 打包成 `.app`，双击启动、原生菜单、`.md` 文件双击关联。
