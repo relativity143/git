@@ -208,6 +208,11 @@ html.is-electron .logo { display: none; }
     background: var(--bg);
 }
 
+/* 显式占位：display:none 时其他列不会重新排号 */
+.files       { grid-column: 1; min-width: 0; }
+.outline     { grid-column: 2; min-width: 0; }
+.editor-wrap { grid-column: 3; min-width: 0; }
+
 .main.no-outline { grid-template-columns: var(--files-w) 0 1fr; }
 .main.no-outline .outline { display: none; }
 .main.no-files { grid-template-columns: 0 var(--outline-w) 1fr; }
