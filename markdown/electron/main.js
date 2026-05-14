@@ -166,6 +166,11 @@ function buildMenu() {
                         if (file) sendOpenFile(file);
                     },
                 },
+                {
+                    label: "打开文件夹...",
+                    accelerator: "CmdOrCtrl+Shift+O",
+                    click: () => send("menu:action", "open-folder"),
+                },
                 { type: "separator" },
                 {
                     label: "保存",
@@ -306,6 +311,41 @@ async function saveFileDialog(defaultName) {
     return result.filePath;
 }
 
+async function openFolderDialog() {
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: "打开文件夹",
+        properties: ["openDirectory"],
+    });
+    if (result.canceled || !result.filePaths.length) return null;
+    return result.filePaths[0];
+}
+
+// 排除常见噪声目录 / 文件
+const SKIP_NAMES = new Set([
+    "node_modules", ".git", ".idea", ".vscode", "dist", "build",
+    "out", "__pycache__", ".DS_Store", ".cache", ".next", ".nuxt",
+    "Library", "Pictures", "Movies", "Music",
+]);
+
+async function listDirectory(dirPath) {
+    const entries = await fs.readdir(dirPath, { withFileTypes: true });
+    const items = [];
+    for (const e of entries) {
+        if (SKIP_NAMES.has(e.name)) continue;
+        if (e.name.startsWith(".")) continue;
+        items.push({
+            name: e.name,
+            path: path.join(dirPath, e.name),
+            isDirectory: e.isDirectory(),
+        });
+    }
+    items.sort((a, b) => {
+        if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+        return a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true });
+    });
+    return items;
+}
+
 // =====================================================
 // IPC：渲染进程 ↔ 主进程
 // =====================================================
@@ -320,6 +360,10 @@ ipcMain.handle("dialog:save", async (_e, defaultName) => {
     return await saveFileDialog(defaultName);
 });
 
+ipcMain.handle("dialog:open-folder", async () => {
+    return await openFolderDialog();
+});
+
 ipcMain.handle("fs:read", async (_e, filePath) => {
     return await fs.readFile(filePath, "utf8");
 });
@@ -330,6 +374,16 @@ ipcMain.handle("fs:write", async (_e, filePath, content) => {
 });
 
 ipcMain.handle("fs:basename", async (_e, p) => path.basename(p));
+
+ipcMain.handle("fs:dirname", async (_e, p) => path.dirname(p));
+
+ipcMain.handle("fs:list-dir", async (_e, dirPath) => {
+    try {
+        return await listDirectory(dirPath);
+    } catch (err) {
+        return { error: err.message };
+    }
+});
 
 ipcMain.handle("app:platform", async () => process.platform);
 

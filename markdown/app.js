@@ -20,6 +20,8 @@
         theme: "mde:theme",
         mode: "mde:mode",
         showOutline: "mde:outline",
+        showFiles: "mde:files",
+        workspace: "mde:workspace",
     };
 
     const DEFAULT_CONTENT = `# 欢迎使用 Markdown Editor
@@ -96,6 +98,9 @@ $$
         fileHandle: null, // Web：File System Access API handle
         dirty: false,
         saveTimer: null,
+        workspace: null,            // 当前挂载的根目录路径
+        treeCache: new Map(),       // path -> entries
+        treeExpanded: new Set(),    // 展开的目录路径
     };
 
     if (ELECTRON) document.documentElement.classList.add("is-electron");
@@ -111,6 +116,9 @@ $$
     const fileInput = $("file-input");
     const outlinePanel = $("outline");
     const outlineBody = $("outline-body");
+    const filesPanel = $("files");
+    const filesBody = $("files-body");
+    const filesTitle = $("files-title");
     const mainEl = document.querySelector(".main");
 
     // =====================================================
@@ -302,6 +310,181 @@ $$
 
     function escapeHTML(s) {
         return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // =====================================================
+    // 文件树（仅 Electron 模式可用）
+    // =====================================================
+    const MD_RE = /\.(md|markdown|mdown|txt)$/i;
+    const IMG_RE = /\.(png|jpg|jpeg|gif|webp|svg|bmp|ico)$/i;
+
+    function fileIcon(item) {
+        if (item.isDirectory) {
+            return state.treeExpanded.has(item.path) ? "📂" : "📁";
+        }
+        if (MD_RE.test(item.name)) return "📄";
+        if (IMG_RE.test(item.name)) return "🖼";
+        if (/\.(json|ya?ml|toml|xml)$/i.test(item.name)) return "⚙";
+        if (/\.(js|ts|jsx|tsx|py|go|rs|java|c|cpp|h|sh)$/i.test(item.name)) return "❮❯";
+        if (/\.(pdf|epub)$/i.test(item.name)) return "📕";
+        if (/\.(zip|tar|gz|7z|rar)$/i.test(item.name)) return "📦";
+        return "·";
+    }
+
+    async function setWorkspace(dirPath, persist = true) {
+        if (!ELECTRON || !dirPath) return;
+        state.workspace = dirPath;
+        state.treeCache.clear();
+        state.treeExpanded.clear();
+        if (persist) localStorage.setItem(LS_KEYS.workspace, dirPath);
+
+        // 标题显示文件夹名
+        const name = dirPath.split(/[\\/]/).pop() || dirPath;
+        filesTitle.textContent = name;
+        filesTitle.title = dirPath;
+
+        filesBody.innerHTML = '<div class="tree-loading">读取中...</div>';
+        try {
+            const items = await ELECTRON.listDir(dirPath);
+            if (items && items.error) {
+                filesBody.innerHTML = `<div class="files-empty">读取失败：${escapeHTML(items.error)}</div>`;
+                return;
+            }
+            state.treeCache.set(dirPath, items || []);
+            renderTree();
+        } catch (e) {
+            filesBody.innerHTML = `<div class="files-empty">读取失败：${escapeHTML(e.message)}</div>`;
+        }
+    }
+
+    function renderTree() {
+        if (!state.workspace) {
+            filesBody.innerHTML = '<div class="files-empty">未选择文件夹</div>';
+            return;
+        }
+        filesBody.innerHTML = "";
+        renderLevel(filesBody, state.treeCache.get(state.workspace) || [], 0);
+    }
+
+    function renderLevel(container, items, depth) {
+        for (const item of items) {
+            const node = document.createElement("div");
+            node.className = "tree-node";
+            node.style.paddingLeft = `${4 + depth * 14}px`;
+            if (state.filePath === item.path) node.classList.add("active");
+
+            const caret = document.createElement("span");
+            caret.className = "tree-caret" + (item.isDirectory ? "" : " leaf") +
+                (state.treeExpanded.has(item.path) ? " expanded" : "");
+            caret.textContent = item.isDirectory ? "▶" : "";
+            node.appendChild(caret);
+
+            const icon = document.createElement("span");
+            icon.className = "tree-icon";
+            icon.textContent = fileIcon(item);
+            node.appendChild(icon);
+
+            const label = document.createElement("span");
+            label.className = "tree-label";
+            label.textContent = item.name;
+            label.title = item.name;
+            node.appendChild(label);
+
+            node.addEventListener("click", (e) => {
+                e.stopPropagation();
+                onTreeClick(item, node, depth);
+            });
+
+            container.appendChild(node);
+
+            // 已展开的目录：递归渲染子节点
+            if (item.isDirectory && state.treeExpanded.has(item.path)) {
+                const children = state.treeCache.get(item.path);
+                if (children) renderLevel(container, children, depth + 1);
+            }
+        }
+    }
+
+    async function onTreeClick(item, nodeEl, depth) {
+        if (item.isDirectory) {
+            const wasOpen = state.treeExpanded.has(item.path);
+            if (wasOpen) {
+                state.treeExpanded.delete(item.path);
+                renderTree();
+            } else {
+                state.treeExpanded.add(item.path);
+                if (!state.treeCache.has(item.path)) {
+                    const placeholder = document.createElement("div");
+                    placeholder.className = "tree-loading";
+                    placeholder.style.paddingLeft = `${4 + (depth + 1) * 14}px`;
+                    placeholder.textContent = "读取中...";
+                    nodeEl.after(placeholder);
+                    try {
+                        const children = await ELECTRON.listDir(item.path);
+                        state.treeCache.set(item.path, (children && !children.error) ? children : []);
+                    } catch (e) {
+                        state.treeCache.set(item.path, []);
+                    }
+                }
+                renderTree();
+            }
+            return;
+        }
+        // 点文件：仅 markdown / txt 才打开
+        if (!MD_RE.test(item.name)) {
+            toast("仅支持打开 .md / .markdown / .txt 文件");
+            return;
+        }
+        if (state.dirty && !confirm("当前文档未保存，是否丢弃并打开新文件？")) return;
+        try {
+            const content = await ELECTRON.readFile(item.path);
+            state.vditor.setValue(content);
+            state.filePath = item.path;
+            state.filename = item.name;
+            state.fileHandle = null;
+            markSaved();
+            updateTitle();
+            renderTree(); // 高亮 active
+            toast(`已打开 ${item.name}`);
+        } catch (e) {
+            toast("打开失败：" + e.message);
+        }
+    }
+
+    async function actionOpenFolder() {
+        if (!ELECTRON) {
+            toast("浏览器模式暂不支持挂载文件夹，请使用 Electron 版");
+            return;
+        }
+        const dir = await ELECTRON.openFolderDialog();
+        if (!dir) return;
+        await setWorkspace(dir);
+        // 显示文件树面板
+        if (mainEl.classList.contains("no-files")) {
+            mainEl.classList.remove("no-files");
+            localStorage.setItem(LS_KEYS.showFiles, "1");
+        }
+    }
+
+    async function refreshTree() {
+        if (!state.workspace) return;
+        const expanded = new Set(state.treeExpanded);
+        state.treeCache.clear();
+        try {
+            const items = await ELECTRON.listDir(state.workspace);
+            state.treeCache.set(state.workspace, (items && !items.error) ? items : []);
+            // 重新读取已展开目录的子节点
+            for (const dirPath of expanded) {
+                try {
+                    const children = await ELECTRON.listDir(dirPath);
+                    state.treeCache.set(dirPath, (children && !children.error) ? children : []);
+                } catch (_) {}
+            }
+            renderTree();
+            toast("文件树已刷新");
+        } catch (e) {
+            toast("刷新失败：" + e.message);
+        }
     }
 
     // =====================================================
@@ -592,6 +775,15 @@ ${body}
         mainEl.classList.add("no-outline");
     }
 
+    function toggleFiles() {
+        const hidden = mainEl.classList.toggle("no-files");
+        localStorage.setItem(LS_KEYS.showFiles, hidden ? "0" : "1");
+    }
+    // 默认隐藏文件树（避免空状态太突兀），用户打开过文件夹或显式开启后才显示
+    if (localStorage.getItem(LS_KEYS.showFiles) !== "1") {
+        mainEl.classList.add("no-files");
+    }
+
     // =====================================================
     // 插入工具
     // =====================================================
@@ -645,6 +837,7 @@ ${body}
         switch (action) {
             case "new": return actionNew();
             case "open": return actionOpen();
+            case "open-folder": return actionOpenFolder();
             case "save": return actionSave();
             case "save-as": return actionSaveAs();
             case "export-html": return exportHTML();
@@ -703,6 +896,9 @@ ${body}
     // =====================================================
     $("btn-theme").addEventListener("click", toggleTheme);
     $("btn-outline").addEventListener("click", toggleOutline);
+    $("btn-files").addEventListener("click", toggleFiles);
+    $("files-open").addEventListener("click", (e) => { e.stopPropagation(); actionOpenFolder(); });
+    $("files-refresh").addEventListener("click", (e) => { e.stopPropagation(); refreshTree(); });
 
     // =====================================================
     // 全局快捷键
@@ -713,7 +909,8 @@ ${body}
         const k = e.key.toLowerCase();
         if (k === "s" && !e.shiftKey) { e.preventDefault(); actionSave(); }
         else if (k === "s" && e.shiftKey) { e.preventDefault(); actionSaveAs(); }
-        else if (k === "o") { e.preventDefault(); actionOpen(); }
+        else if (k === "o" && !e.shiftKey) { e.preventDefault(); actionOpen(); }
+        else if (k === "o" && e.shiftKey) { e.preventDefault(); actionOpenFolder(); }
         else if (k === "n") { e.preventDefault(); actionNew(); }
     });
 
@@ -768,9 +965,12 @@ ${body}
                 applyOpenedFile(filePath, content);
             }
         });
+        // 恢复上次挂载的文件夹
+        const lastWs = localStorage.getItem(LS_KEYS.workspace);
+        if (lastWs) setWorkspace(lastWs, false).catch(() => {});
     }
 
-    function applyOpenedFile(filePath, content) {
+    async function applyOpenedFile(filePath, content) {
         if (state.dirty && !confirm("当前文档有未保存的修改，是否丢弃并打开新文件？")) return;
         state.vditor.setValue(content);
         state.filePath = filePath;
@@ -779,6 +979,18 @@ ${body}
         markSaved();
         updateTitle();
         toast(`已打开 ${state.filename}`);
+
+        // 自动把文件所在目录挂为 workspace（若尚未挂载或不同根）
+        if (ELECTRON) {
+            try {
+                const dir = await ELECTRON.dirname(filePath);
+                if (!state.workspace || !filePath.startsWith(state.workspace + "/")) {
+                    await setWorkspace(dir);
+                } else {
+                    renderTree(); // 仅刷新高亮
+                }
+            } catch (_) {}
+        }
     }
 
     // =====================================================

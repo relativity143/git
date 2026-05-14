@@ -15,7 +15,8 @@
     --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.04);
     --titlebar-h: 38px;
     --statusbar-h: 26px;
-    --outline-w: 240px;
+    --outline-w: 220px;
+    --files-w: 240px;
     --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
     --font-mono: "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
     --font-serif: "Source Serif Pro", "Iowan Old Style", "Apple Garamond", "PingFang SC", "Microsoft YaHei", serif;
@@ -199,16 +200,137 @@ html.is-electron .logo { display: none; }
 }
 .dirty-dot.show { opacity: 1; }
 
-/* ===== 主体区 ===== */
+/* ===== 主体区（三列：文件 | 大纲 | 编辑器） ===== */
 .main {
     display: grid;
-    grid-template-columns: var(--outline-w) 1fr;
+    grid-template-columns: var(--files-w) var(--outline-w) 1fr;
     overflow: hidden;
     background: var(--bg);
 }
 
-.main.no-outline { grid-template-columns: 0 1fr; }
+.main.no-outline { grid-template-columns: var(--files-w) 0 1fr; }
 .main.no-outline .outline { display: none; }
+.main.no-files { grid-template-columns: 0 var(--outline-w) 1fr; }
+.main.no-files .files { display: none; }
+.main.no-outline.no-files { grid-template-columns: 0 0 1fr; }
+
+/* ===== 文件树 ===== */
+.files {
+    background: var(--bg-elev);
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.files-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 8px 8px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+}
+
+.files-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-mute);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.files-actions { display: flex; gap: 2px; }
+
+.icon-btn.small {
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
+    border-radius: 3px;
+}
+
+.files-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 4px 0 16px;
+}
+
+.files-empty {
+    padding: 16px 14px;
+    color: var(--text-mute);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.files-empty code {
+    font-family: var(--font-mono);
+    background: var(--bg-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+}
+
+.tree-node {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px 3px 4px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-soft);
+    border-radius: 4px;
+    margin: 0 4px;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.tree-node:hover { background: var(--bg-hover); color: var(--text); }
+
+.tree-node.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+}
+:root[data-theme="dark"] .tree-node.active { color: #fff; background: var(--accent); }
+
+.tree-caret {
+    width: 14px;
+    flex-shrink: 0;
+    text-align: center;
+    color: var(--text-mute);
+    font-size: 10px;
+    transition: transform 0.12s;
+}
+
+.tree-caret.expanded { transform: rotate(90deg); }
+.tree-caret.leaf { visibility: hidden; }
+
+.tree-icon {
+    flex-shrink: 0;
+    width: 16px;
+    text-align: center;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.tree-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tree-loading {
+    padding: 6px 14px;
+    color: var(--text-mute);
+    font-size: 12px;
+    font-style: italic;
+}
 
 /* ===== 大纲 ===== */
 .outline {
@@ -483,9 +605,9 @@ html.is-electron .logo { display: none; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-mute); }
 
 /* ===== 响应式 ===== */
-@media (max-width: 768px) {
-    .main { grid-template-columns: 0 1fr; }
-    .outline { display: none; }
+@media (max-width: 900px) {
+    .main { grid-template-columns: 0 0 1fr !important; }
+    .files, .outline { display: none; }
     .vditor-reset, .vditor-ir, .vditor-wysiwyg, .vditor-sv {
         padding: 16px !important;
         font-size: 15px !important;

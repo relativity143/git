@@ -13,9 +13,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
     // 文件
     openDialog: () => ipcRenderer.invoke("dialog:open"),
     saveDialog: (defaultName) => ipcRenderer.invoke("dialog:save", defaultName),
+    openFolderDialog: () => ipcRenderer.invoke("dialog:open-folder"),
     readFile: (p) => ipcRenderer.invoke("fs:read", p),
     writeFile: (p, content) => ipcRenderer.invoke("fs:write", p, content),
     basename: (p) => ipcRenderer.invoke("fs:basename", p),
+    dirname: (p) => ipcRenderer.invoke("fs:dirname", p),
+    listDir: (p) => ipcRenderer.invoke("fs:list-dir", p),
 
     // 状态
     setDirty: (dirty) => ipcRenderer.send("app:set-dirty", dirty),
