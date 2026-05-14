@@ -152,6 +152,26 @@ $$
                 "emoji", "headings", "bold", "italic", "strike", "|",
                 "line", "quote", "list", "ordered-list", "check", "|",
                 "code", "inline-code", "table", "|",
+                {
+                    name: "math-block",
+                    tipPosition: "s",
+                    tip: "公式块",
+                    className: "vditor-toolbar-math",
+                    icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h6l-3 8 3 8H5"/><path d="M19 4l-4 16"/><path d="M14 12h7"/></svg>',
+                    click() {
+                        if (state.vditor) state.vditor.insertValue("\n$$\nE = mc^{2}\n$$\n");
+                    },
+                },
+                {
+                    name: "math-inline",
+                    tipPosition: "s",
+                    tip: "行内公式",
+                    icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><text x="2" y="18" font-size="18" font-family="serif" font-style="italic" fill="currentColor" stroke="none">$x$</text></svg>',
+                    click() {
+                        if (state.vditor) state.vditor.insertValue(" $a^2 + b^2 = c^2$ ");
+                    },
+                },
+                "|",
                 "link", "upload", "|",
                 "undo", "redo", "|",
                 "edit-mode", "outline", "preview", "export",
