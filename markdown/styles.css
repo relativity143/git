@@ -99,6 +99,38 @@ html.is-electron .logo { display: none; }
     -webkit-app-region: no-drag;
 }
 
+.mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--bg-soft);
+}
+
+.mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-soft);
+    min-width: 38px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.mode-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+}
+
+.mode-btn.active {
+    background: var(--accent);
+    color: #fff;
+}
+
 .titlebar-center {
     flex: 1;
     text-align: center;
@@ -408,19 +440,19 @@ html.is-electron .logo { display: none; }
     border-bottom: 1px solid var(--border) !important;
 }
 
-.vditor-reset, .vditor-ir, .vditor-wysiwyg, .vditor-sv {
+.vditor-reset, .vditor-ir, .vditor-wysiwyg {
     background: var(--bg) !important;
     color: var(--text) !important;
     font-family: var(--font-serif) !important;
     font-size: 16px !important;
     line-height: 1.75 !important;
-    max-width: 860px !important;
-    margin: 0 auto 0 24px !important;
-    padding: 32px 60px 200px !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 32px 60px 200px 8px !important;
 }
 
 .vditor-ir pre.vditor-reset, .vditor-wysiwyg pre.vditor-reset {
-    padding: 32px 60px 200px !important;
+    padding: 32px 60px 200px 8px !important;
 }
 
 /* 标题样式（仿 Typora） */
@@ -613,7 +645,8 @@ html.is-electron .logo { display: none; }
 @media (max-width: 900px) {
     .main { grid-template-columns: 0 0 1fr !important; }
     .files, .outline { display: none; }
-    .vditor-reset, .vditor-ir, .vditor-wysiwyg, .vditor-sv {
+    .mode-switch { display: none; }
+    .vditor-reset, .vditor-ir, .vditor-wysiwyg {
         padding: 16px !important;
         font-size: 15px !important;
     }
