@@ -649,10 +649,51 @@ function setContentEditableText(composer, promptText) {
 // Step 1a: Attach images (screenshots) to ChatGPT
 // ---------------------------------------------------------------------------
 
+function getAttachmentDropTarget() {
+  let dropTarget = document.body;
+  for (const sel of (SITE_ADAPTER?.dropTargetSelectors || [])) {
+    const el = document.querySelector(sel);
+    if (el) {
+      dropTarget = el;
+      break;
+    }
+  }
+  return dropTarget;
+}
+
+function getAttachmentAcceptanceCount() {
+  const seen = new Set();
+  const selectors = [
+    SITE_ADAPTER?.attachmentPillSelector,
+    '[data-testid*="image"]',
+    '[class*="image-preview"]',
+    '[class*="uploaded-image"]',
+    '[class*="upload-preview"]',
+    'img[src^="blob:"]',
+  ].filter(Boolean);
+
+  for (const selector of selectors) {
+    document.querySelectorAll(selector).forEach((node) => seen.add(node));
+  }
+
+  return seen.size;
+}
+
+async function waitForAttachmentAcceptance(previousCount, timeoutMs = 15000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (getAttachmentAcceptanceCount() > previousCount) {
+      return true;
+    }
+    await sleep(250);
+  }
+  return false;
+}
+
 async function attachImages(imageDataUrls) {
   if (!imageDataUrls || !imageDataUrls.length) return;
 
-  for (const dataUrl of imageDataUrls) {
+  for (const [index, dataUrl] of imageDataUrls.entries()) {
     // Convert data URL to File
     const [header, base64] = dataUrl.split(",");
     const mimeMatch = header.match(/data:(.*?);/);
@@ -662,16 +703,13 @@ async function attachImages(imageDataUrls) {
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const file = new File([bytes], `screenshot.${ext}`, { type: mime });
+    const file = new File([bytes], `screenshot-${index + 1}.${ext}`, { type: mime });
 
     const dt = new DataTransfer();
     dt.items.add(file);
 
-    let dropTarget = document.body;
-    for (const sel of (SITE_ADAPTER?.dropTargetSelectors || [])) {
-      const el = document.querySelector(sel);
-      if (el) { dropTarget = el; break; }
-    }
+    const dropTarget = getAttachmentDropTarget();
+    const acceptedBeforeDrop = getAttachmentAcceptanceCount();
 
     dropTarget.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt }));
     await sleep(100);
@@ -679,8 +717,20 @@ async function attachImages(imageDataUrls) {
     await sleep(100);
     dropTarget.dispatchEvent(new DragEvent("drop",      { bubbles: true, cancelable: true, dataTransfer: dt }));
 
-    // Wait briefly for the upload to be accepted
-    await sleep(1000);
+    if (await waitForAttachmentAcceptance(acceptedBeforeDrop)) {
+      await sleep(250);
+      continue;
+    }
+
+    // Fallback: try the file input directly if drag-and-drop wasn't picked up
+    const fileInput = document.querySelector("input[type='file']");
+    if (fileInput) {
+      Object.defineProperty(fileInput, "files", { value: dt.files, configurable: true });
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+      await waitForAttachmentAcceptance(acceptedBeforeDrop, 10000);
+    }
+
+    await sleep(500);
   }
 }
 
@@ -699,11 +749,7 @@ async function attachPDF(pdfBase64, pdfFilename) {
   dt.items.add(file);
 
   // Find the composer / drop target
-  let dropTarget = document.body;
-  for (const sel of (SITE_ADAPTER?.dropTargetSelectors || [])) {
-    const el = document.querySelector(sel);
-    if (el) { dropTarget = el; break; }
-  }
+  const dropTarget = getAttachmentDropTarget();
 
   // Simulate drag-and-drop (same as manually dragging a file into the window)
   dropTarget.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt }));
